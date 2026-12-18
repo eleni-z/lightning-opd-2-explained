@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Style bias sandbox</title>
+<meta name="claude:search" content="An interactive sandbox that explains Lightning OPD 2.0, a method for removing a distillation teacher's stylistic bias from token-level training signals. You toggle the method's parts, move sliders, click tokens to see the correction worked out, and watch metrics and a threshold chart update. Looks like a lab poster with a deep blue title band, colored token highlights and a line chart. Also an explainer, simulator and classroom demo for on-policy distillation.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5fa,#070f26);--panel:light-dark(#ffffff,#0e1a3a);--ink:light-dark(#14161a,#e9ecf5);
+--muted:light-dark(#596075,#a6aec4);--line:light-dark(#dfe3ec,#24305a);--band:#0b1f4b;
+--acc:light-dark(#c8104f,#ff5c93);--raw:light-dark(#f47230,#e76624);--fix:light-dark(#257de0,#338ced);
+--obj:236,70,71;--like:37,125,224}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem)}
+header h1{font-size:clamp(32px,5vw,50px);font-weight:700;max-width:18ch}
+header p{max-width:66ch;color:#d5dcf0;margin:.8rem 0 0;font-size:17px}
+header b{color:#fff}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:1.6rem}
+.step{background:#13295e;border:1px solid #2a4285;border-radius:10px;padding:12px 14px;color:#e4e9f7;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.step:hover{border-color:#6f8fe0}.step.on{background:#fff;color:#0b1f4b;border-color:#fff}
+.step strong{display:block;font-family:"Red Hat Display",system-ui,sans-serif;font-size:16px;margin-bottom:2px}
+.step span{font-size:14px;opacity:.9}
+.look{margin-top:12px;background:#13295e;border-left:3px solid #ff5c93;padding:10px 14px;border-radius:0 8px 8px 0;color:#e4e9f7;max-width:90ch;font-size:15px}
+main .grid{display:grid;grid-template-columns:290px minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){main .grid{grid-template-columns:minmax(0,1fr)}.ctrl{order:2}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.ctrl h2,.card h2{font-size:19px;margin-bottom:12px}
+.row{margin-bottom:14px}
+.row label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:500}
+.row label output{font-variant-numeric:tabular-nums;color:var(--muted)}
+.row small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
+input[type=range]{width:100%;height:32px;accent-color:var(--fix)}
+.tog{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--fix)}
+.sep{border-top:1px solid var(--line);margin:12px 0}
+button.b{font:500 15px "Red Hat Text",sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--fix)}button.p{background:var(--fix);border-color:var(--fix);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.nav .lbl{flex:1 1 180px;color:var(--muted);font-size:14px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:640px){.pair{grid-template-columns:minmax(0,1fr)}}
+.pair h3{font-size:15px;margin-bottom:6px}.pair h3 em{font-style:normal;color:var(--muted);font-weight:500}
+.txt{line-height:2.05;font-size:15.5px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.tk{padding:2px 3px;border-radius:4px;cursor:pointer;margin-right:1px}
+.tk.err{font-weight:700;box-shadow:inset 0 -3px 0 var(--ink)}
+.tk.sel{outline:2px solid var(--fix);outline-offset:1px}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.insp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.insp h3{font-size:16px;margin-bottom:6px}
+.eq{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;font-size:15px;max-width:620px}
+.eq span:nth-child(even){font-variant-numeric:tabular-nums;text-align:right;font-weight:500}
+.eq .tot{border-top:1px solid var(--line);padding-top:4px;font-weight:700}
+.note{font-size:14px;color:var(--muted);margin:.5rem 0 0}
+.mets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:20px}
+.met{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.met .v{font:700 34px/1.1 "Red Hat Display",sans-serif;color:var(--acc);font-variant-numeric:tabular-nums}
+.met .n{font-weight:500;font-size:15px;margin-top:4px}
+.met .s{font-size:13px;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:20px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+svg text{font:12px "Red Hat Text",sans-serif;fill:var(--muted)}
+#chart{width:100%;height:280px;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:4px}
+.leg i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:4px;margin-right:6px}
+.bars{display:grid;gap:5px}
+.br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:13.5px}
+.br .w{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br .tr{position:relative;height:16px;background:var(--bg);border-radius:4px}
+.br .mid{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--muted)}
+.br .bar{position:absolute;top:3px;height:10px;border-radius:3px;background:var(--fix)}
+.br .tru{position:absolute;top:-3px;width:3px;height:22px;background:var(--ink);border-radius:2px}
+.br.hot .w{color:var(--acc);font-weight:700}.br.hot .bar{background:var(--acc)}
+.br .num{font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.how div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.how b{font-family:"Red Hat Display",system-ui,sans-serif;font-size:16px;display:block;margin-bottom:4px}
+.how p{margin:0;font-size:15px}.how code{font-size:13.5px}
+.q{background:var(--band);color:#fff}
+.q h2{font-size:clamp(24px,3.4vw,34px);max-width:30ch}
+.q p{max-width:70ch;color:#dbe2f5}
+.q .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.q .b{background:#13295e;color:#fff;border-color:#2a4285}.q .p{background:#fff;color:#0b1f4b;border-color:#fff}
+.timer{font:700 44px "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums;color:#ff8fb5;margin-top:10px}
+.ans{background:#13295e;border-radius:10px;padding:14px 18px;margin-top:14px;max-width:80ch;color:#e4e9f7}
+.ans b{color:#fff}
+footer{font-size:14px;color:var(--muted)}
+footer p{max-width:90ch;margin:.3rem 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Which red marks are real mistakes?</h1>
+  <p>A distillation teacher grades every token a student writes. When the teacher is a <b>different model</b> from the one that wrote the student's training data, it also marks the student's <b>writing style</b>, and those marks drown out the useful ones. Lightning OPD 2.0 subtracts the marks that <b>repeat across many responses</b>. Try it on a simulated cache of graded rollouts.</p>
+  <div class="steps" id="steps"></div>
+  <div class="look" id="look"></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="grid">
+    <section class="card ctrl" aria-label="Controls">
+      <h2>Controls</h2>
+      <div class="row"><label for="S">Teacher's style taste <output id="So"></output></label><input type="range" id="S" min="0" max="2" step="0.1" value="1"><small>How strongly the cross-teacher penalizes wording it wouldn't use.</small></div>
+      <div class="row"><label for="N">Rollouts in the cache <output id="No"></output></label><input type="range" id="N" min="20" max="400" step="20" value="200"><small>More rollouts give better lookup tables.</small></div>
+      <div class="sep"></div>
+      <label class="tog"><input type="checkbox" id="tok" checked> Token lookup m<sub>tok</sub></label>
+      <label class="tog"><input type="checkbox" id="ctx" checked> Context lookup m<sub>ctx</sub></label>
+      <label class="tog"><input type="checkbox" id="xf" checked> Cross-fitting (hold out own fold)</label>
+      <div class="row"><label for="K">Folds K <output id="Ko"></output></label><input type="range" id="K" min="2" max="10" step="1" value="5"></div>
+      <div class="row"><label for="L">Smoothing λ <output id="Lo"></output></label><input type="range" id="L" min="0" max="20" step="1" value="5"><small>Adds λ “phantom tokens” at the global mean to every group, so rare words get only a small correction.</small></div>
+      <div class="sep"></div>
+      <label class="tog"><input type="checkbox" id="rec"> Student has a recurring mistake ("clearly")</label>
+      <button class="b" id="seed" style="width:100%;margin-top:8px">New random cache</button>
+    </section>
+
+    <section class="card" aria-label="Rollout viewer">
+      <div class="nav">
+        <button class="b" id="prev" aria-label="Previous rollout">← Prev</button>
+        <button class="b" id="next" aria-label="Next rollout">Next →</button>
+        <span class="lbl" id="rlbl"></span>
+      </div>
+      <div class="pair">
+        <div><h3>Raw grade d <em>· Lightning OPD</em></h3><div class="txt" id="rawT"></div></div>
+        <div><h3>Corrected grade d* <em>· Lightning OPD 2.0</em></h3><div class="txt" id="fixT"></div></div>
+      </div>
+      <div class="key">
+        <span><i style="background:rgba(236,70,71,.65)"></i>teacher objects (darker = stronger, below −1 nat)</span>
+        <span><i style="background:rgba(37,125,224,.45)"></i>teacher prefers it (above +1)</span>
+        <span><b style="box-shadow:inset 0 -3px 0 currentColor">underlined</b> = actually a mistake</span>
+      </div>
+      <div class="insp" id="insp"></div>
+    </section>
+  </div>
+
+  <div class="mets" id="mets"></div>
+
+  <div class="two">
+    <section class="card" style="position:relative">
+      <h2>Distance from the consistent-teacher signal</h2>
+      <div class="leg"><span><i style="background:var(--raw)"></i>Raw d</span><span><i style="background:var(--fix)"></i>Current setting</span></div>
+      <svg id="chart" role="img" aria-label="Share of tokens off by more than tau, raw versus current setting"></svg>
+      <div class="tip" id="tip" hidden></div>
+      <p class="note">Our version of the paper's Figure 3. The paper measured the distance against a teacher-consistent model; here we know the truth because the data is simulated.</p>
+    </section>
+    <section class="card">
+      <h2>What the token lookup learned</h2>
+      <p class="note" style="margin:0 0 10px">Blue bar: m<sub>tok</sub>, averaged over the word's occurrences. Black tick: the teacher's actual average taste for that word. Center line = 0 nats.</p>
+      <div class="bars" id="bars"></div>
+    </section>
+  </div>
+</div></main>
+
+<section class="band" aria-label="How it works"><div class="wrap">
+  <h2 style="font-size:26px;margin-bottom:14px">The correction in four steps</h2>
+  <div class="how">
+    <div><b>1 · Raw disagreement</b><p>For every cached token: <code>d = ℓᵀ − ℓᴿ</code>, the teacher's log-prob minus the SFT reference's log-prob for the token that was written.</p></div>
+    <div><b>2 · Split into folds</b><p>Put rollouts into K folds (rollouts from the same prompt stay together). A rollout's estimates come only from the <em>other</em> folds.</p></div>
+    <div><b>3 · Two lookup tables</b><p>Average d (each response weighted equally) by <b style="display:inline;font-size:inherit">token</b>, and by <b style="display:inline;font-size:inherit">context</b> = (position bin, surprisal bin). Then <code>b̂ = ½·m_tok + ½·m_ctx</code>.</p></div>
+    <div><b>4 · Subtract and train</b><p><code>d* = d − b̂</code> replaces d in the usual Lightning OPD update. It's computed once, before training.</p></div>
+  </div>
+  <p class="note">Settings the paper doesn't report are fixed here: 8 position bins, 8 surprisal bins, surprisal capped at 10 nats.</p>
+</div></section>
+
+<section class="band q" id="question"><div class="wrap">
+  <h2>Discussion: what happens to a mistake that keeps happening?</h2>
+  <p>Suppose the student has a bad habit: across many different problems, it writes <b>"clearly"</b> right before a step it hasn't justified. A teacher-consistent grader objects every time (−2.5 nats). <b>What does Lightning OPD 2.0 do with that correction? How would you change the method to protect it?</b></p>
+  <div class="acts">
+    <button class="b p" id="go">Load scenario + start 45 s timer</button>
+    <button class="b" id="hint">Hint</button>
+    <button class="b" id="show">Reveal answer</button>
+  </div>
+  <div class="timer" id="clock" aria-live="polite"></div>
+  <div class="ans" id="hintT" hidden>Hint: is this disagreement <b>predictable from other rollouts</b>? Look at the "clearly" row in the token lookup chart.</div>
+  <div class="ans" id="ansT" hidden>
+    <p style="margin-top:0"><b>It gets partly erased.</b> "Clearly" is penalized in nearly every rollout, so the token lookup learns it as a recurring disagreement, which is exactly what the method treats as style. With both lookups, b̂ takes about half the correction away (the token half). With the token lookup alone, almost all of it disappears. The metric "Recurring-mistake signal kept" shows this.</p>
+    <p><b>The general lesson:</b> "predictable" is a proxy for "style". It fails for systematic reasoning errors.</p>
+    <p style="margin-bottom:0"><b>Possible fixes:</b> fit the lookup tables only on rollouts that reached a verified-correct answer, so recurring disagreement there really is taste. Cap how much b̂ can subtract. Or exempt tokens a verifier links to wrong steps.</p>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p><b>Paper:</b> Y. Wu, S. Han, H. Cai. <i>Lightning OPD 2.0: Mitigating Style Bias in Cross-Teacher On-Policy Distillation for Large Reasoning Models.</i> NVIDIA, arXiv:2607.28449, 2026.</p>
+  <p>All rollouts here are simulated: d = true signal + style strength × (word taste + late-position penalty) + noise. The same model is in <code>src/toy_data.py</code>, and the method is in <code>src/residualize.py</code>.</p>
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+// ---------------- toy data (mirrors src/toy_data.py) ----------------
+const BIAS={"Wait,":-1.8,"Alternatively,":-2.2,"Hmm,":-1.6,"But":-1.2,"Let":-0.6,"me":-0.9,"think.":-2.0,"again.":-1.5,"Actually,":-1.3,"Since":-1.0,"perhaps":-1.1,"Okay,":-0.8,"However,":1.0,"So":0.4};
+const LATE=-0.8;
+const FRAGS=["Wait,","Alternatively,","Hmm,","But","Let me think.","Let me check again.","Actually,","Since","perhaps","Okay,","However,","So"];
+const TPL=["the area is {a} square units.","x = {a} so y = {b}.","{a} + {b} = {c}.","the slope is {a}/{b}.","the base is {a} and height {b}.","the total displacement is {a} miles.","multiply {a} by {b} to get {c}.","the remainder is {a} when divided by {b}.","the angle is {a} degrees."];
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mk(seed,rec,P=400){
+  const r=rng(seed),U=(lo,hi)=>lo+Math.floor(r()*(hi-lo)),N=(m,s)=>m+s*Math.sqrt(-2*Math.log(r()||1e-12))*Math.cos(2*Math.PI*r());
+  const toks=[],roll=[];
+  for(let i=0;i<P;i++){
+    const resp=[];const ns=U(6,14);
+    for(let s=0;s<ns;s++){
+      if(r()<.55) FRAGS[U(0,FRAGS.length)].split(" ").forEach(w=>resp.push([w,false]));
+      if(rec&&r()<.35) resp.push(["clearly",true]);
+      const a=U(2,60),b=U(2,60);
+      const sent=TPL[U(0,TPL.length)].replace("{a}",a).replace("{b}",b).replace("{c}",a+b).split(" ");
+      const wrong=r()<.12;const num=[];sent.forEach((w,k)=>{if(/^\d+(\/\d+)?\.?$/.test(w))num.push(k)});
+      const bad=wrong&&num.length?num[num.length-1]:-1;
+      sent.forEach((w,k)=>{if(k===bad)w=U(61,999)+(w.endsWith(".")?".":"");resp.push([w,k===bad])});
+    }
+    const L=resp.length,start=toks.length;
+    resp.forEach(([w,err],t)=>{
+      const sty=w in BIAS;
+      const lR=sty?-Math.abs(N(.15,.1)):-Math.abs(N(1.2,.9));
+      const truth=err?(w==="clearly"?-2.5:-3):N(0,.3);
+      const base=(BIAS[w]||0)+(t>=.7*L?LATE:0);
+      toks.push({i,t,L,w,lR,truth,err,base,nz:N(0,.35)});
+    });
+    roll.push([start,toks.length]);
+  }
+  return{toks,roll};
+}
+// ---------------- the method (mirrors src/residualize.py) ----------------
+const BP=8,BR=8,XM=10;
+function fit(T,idx,key,lam,ws){
+  let sw=0,swd=0;const m=new Map();
+  for(const n of idx){const x=T[n],w=ws/x.L;sw+=w;swd+=w*x.d;const k=key(x);const e=m.get(k)||[0,0];e[0]+=w*x.d;e[1]+=w;m.set(k,e)}
+  const g=swd/sw,tab=new Map();for(const[k,[a,b]]of m)tab.set(k,(a+lam*g)/(b+lam));return{tab,g};
+}
+function solve(D,o){
+  const T=D.toks.filter(x=>x.i<o.N),P=o.N;
+  for(const x of T){x.d=x.truth+o.S*x.base+x.nz;
+    const p=Math.min(BP-1,Math.floor(BP*x.t/x.L)),xi=-x.lR,rb=Math.min(BR-1,Math.floor(BR*xi/XM));x.p=p;x.r=rb;x.c=p*BR+rb}
+  const fr=rng(7),perm=[...Array(P).keys()];for(let k=P-1;k>0;k--){const j=Math.floor(fr()*(k+1));[perm[k],perm[j]]=[perm[j],perm[k]]}
+  const fold=new Array(P);perm.forEach((pid,pos)=>fold[pid]=pos%o.K);
+  const all=T.map((_,n)=>n);
+  const splits=o.xf?[...Array(o.K).keys()].map(k=>[all.filter(n=>fold[T[n].i]!==k),all.filter(n=>fold[T[n].i]===k)]):[[all,all]];
+  for(const[f,h]of splits){
+    const ws=T.length/P,A=fit(T,f,x=>x.w,o.lam,ws),B=fit(T,f,x=>x.c,o.lam,ws);
+    for(const n of h){const x=T[n];x.mt=A.tab.has(x.w)?A.tab.get(x.w):A.g;x.mc=B.tab.has(x.c)?B.tab.get(x.c):B.g;x.seenT=A.tab.has(x.w)}
+  }
+  for(const x of T){x.fold=fold[x.i];x.b=o.tok&&o.ctx?.5*x.mt+.5*x.mc:o.tok?x.mt:o.ctx?x.mc:0;x.ds=x.d-x.b}
+  return T;
+}
+// ---------------- metrics ----------------
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+function mets(T,f){
+  const fl=T.filter(x=>f(x)<-1),re=T.filter(x=>x.err&&x.w!=="clearly"),cl=T.filter(x=>x.w==="clearly");
+  return{prec:fl.length?fl.filter(x=>x.err).length/fl.length:NaN,
+    kept:re.length?mean(re.map(f))/mean(re.map(x=>x.truth)):NaN,
+    dev:t=>T.filter(x=>Math.abs(f(x)-x.truth)>t).length/T.length,
+    fa:T.filter(x=>!x.err&&f(x)<-1).length/T.filter(x=>!x.err).length,
+    cl:cl.length?mean(cl.map(f))/mean(cl.map(x=>x.truth)):NaN};
+}
+// ---------------- state & UI ----------------
+const st={S:1,N:200,K:5,lam:5,tok:true,ctx:true,xf:true,rec:false,seed:1,ro:0,sel:null,step:"fix"};
+const STEPS=[
+ {id:"problem",t:"1 · See the problem",s:"No correction",set:{S:1,tok:false,ctx:false,xf:true,lam:5,rec:false},
+  look:"Look at the raw panel: style words like <b>Wait,</b> and <b>Alternatively,</b> are red in every rollout. Only about 1 in 10 flagged tokens is a real (underlined) mistake."},
+ {id:"fix",t:"2 · Turn on the fix",s:"Full Lightning OPD 2.0",set:{S:1,tok:true,ctx:true,xf:true,lam:5,rec:false},
+  look:"In the corrected panel, most style marks fade and the underlined mistakes stay red. Click a red token to see <b>d − b̂</b> worked out."},
+ {id:"self",t:"3 · Break cross-fitting",s:"In-sample, no smoothing",set:{S:1,tok:true,ctx:true,xf:false,lam:0,rec:false},
+  look:"Now each rollout helps build its own lookup tables. A rare wrong number partly <b>predicts itself</b>, so about half of the real correction is subtracted. Watch <b>Real-mistake signal kept</b>, then turn cross-fitting back on."},
+ {id:"strong",t:"4 · A pickier teacher",s:"Style taste ×2",set:{S:2,tok:true,ctx:true,xf:true,lam:5,rec:false},
+  look:"Double the teacher's style taste. The raw curve jumps, and the correction removes more than half of it, but not all. The taste depends on the word <b>and</b> its position, while each lookup sees only one of those, and ½ + ½ averaging under-corrects both. Is that a design flaw worth fixing?"},
+];
+function applyStep(s){Object.assign(st,s.set);st.step=s.id;st.ro=-1;st.sel=null;sync();run()}
+$("steps").innerHTML=STEPS.map(s=>`<button class="step" data-s="${s.id}"><strong>${s.t}</strong><span>${s.s}</span></button>`).join("");
+$("steps").onclick=e=>{const b=e.target.closest(".step");if(b)applyStep(STEPS.find(s=>s.id===b.dataset.s))};
+function sync(){
+  for(const k of["S","N","K"])$(k).value=st[k];$("L").value=st.lam;
+  for(const k of["tok","ctx","xf","rec"])$(k).checked=st[k];
+  $("So").textContent="×"+(+st.S).toFixed(1);$("No").textContent=st.N;$("Ko").textContent=st.K;$("Lo").textContent=st.lam;
+  $("K").disabled=!st.xf;
+  document.querySelectorAll(".step").forEach(b=>b.classList.toggle("on",b.dataset.s===st.step));
+  const s=STEPS.find(x=>x.id===st.step);$("look").innerHTML=s?"<b>What to look for:</b> "+s.look:"<b>Your own settings.</b> Click a step above to return to a guided setup.";
+}
+function inputs(){
+  st.S=+$("S").value;st.N=+$("N").value;st.K=+$("K").value;st.lam=+$("L").value;
+  for(const k of["tok","ctx","xf"])st[k]=$(k).checked;
+  const rec=$("rec").checked;if(rec!==st.rec){st.rec=rec;st.ro=-1;st.sel=null}
+  st.step=null;sync();schedule();
+}
+["S","N","K","L","tok","ctx","xf","rec"].forEach(id=>$(id).addEventListener("input",inputs));
+$("seed").onclick=()=>{st.seed++;st.ro=-1;st.sel=null;run()};
+$("prev").onclick=()=>{st.ro=(st.ro-1+st.N)%st.N;st.sel=null;draw()};
+$("next").onclick=()=>{st.ro=(st.ro+1)%st.N;st.sel=null;draw()};
+let cacheKey="",D=null,T=[],raf=0;
+function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(run)}
+function run(){
+  const key=st.seed+"|"+st.rec;if(key!==cacheKey){D=mk(st.seed,st.rec);cacheKey=key}
+  T=solve(D,st);
+  if(st.ro<0||st.ro>=st.N){st.ro=0;for(let i=0;i<st.N;i++){const rr=T.filter(x=>x.i===i);if(rr.some(x=>x.err)&&(!st.rec||rr.some(x=>x.w==="clearly"))&&rr.some(x=>x.w in BIAS)){st.ro=i;break}}}
+  draw();
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f2=v=>(v>=0?"+":"−")+Math.abs(v).toFixed(2);
+const pct=v=>isNaN(v)?"–":Math.round(v*100)+"%";
+function bg(v){if(v<-1){const a=Math.min(.75,.18+.22*(-v-1));return`rgba(var(--obj),${a.toFixed(2)})`}if(v>1){const a=Math.min(.6,.15+.2*(v-1));return`rgba(var(--like),${a.toFixed(2)})`}return"transparent"}
+function draw(){
+  const R=T.filter(x=>x.i===st.ro);
+  if(st.sel==null||!R.includes(st.sel))st.sel=R.find(x=>x.err)||R.find(x=>x.w in BIAS)||R[0];
+  const nerr=R.filter(x=>x.err).length;
+  $("rlbl").textContent=`Rollout ${st.ro+1} of ${st.N} · ${R.length} tokens · ${nerr} real mistake${nerr===1?"":"s"} · fold ${st.xf?R[0].fold+1:"–"}`;
+  const span=(x,v,k)=>`<span class="tk${x.err?" err":""}${x===st.sel?" sel":""}" data-k="${k}" style="background:${bg(v)}" title="${f2(v)}">${esc(x.w)}</span>`;
+  $("rawT").innerHTML=R.map((x,k)=>span(x,x.d,k)).join(" ");
+  $("fixT").innerHTML=R.map((x,k)=>span(x,x.ds,k)).join(" ");
+  for(const id of["rawT","fixT"])$(id).onclick=e=>{const s=e.target.closest(".tk");if(s){st.sel=R[+s.dataset.k];draw()}};
+  insp(st.sel);metrics();chart();bars();
+}
+function insp(x){
+  const on=st.tok&&st.ctx,src=st.xf?`folds other than ${x.fold+1}`:"all rollouts, including this one";
+  const bl=on?`½·(${f2(x.mt)}) + ½·(${f2(x.mc)})`:st.tok?"token lookup only":st.ctx?"context lookup only":"correction off";
+  const verdict=x.err?(x.w==="clearly"?"a <b>recurring</b> real mistake":"a <b>real mistake</b>"):(x.w in BIAS?"a <b>style</b> word, not a mistake":"fine");
+  $("insp").innerHTML=`<h3>Token “${esc(x.w)}” worked out</h3>
+  <div class="eq">
+   <span>Raw disagreement d = ℓᵀ − ℓᴿ</span><span>${f2(x.d)}</span>
+   <span>Token lookup m<sub>tok</sub>(“${esc(x.w)}”)${x.seenT?"":" (unseen word → global mean)"}</span><span>${f2(x.mt)}</span>
+   <span>Context lookup m<sub>ctx</sub>(position bin ${x.p+1}/8, surprisal bin ${x.r+1}/8)</span><span>${f2(x.mc)}</span>
+   <span>Style estimate b̂ = ${bl}</span><span>${f2(x.b)}</span>
+   <span class="tot">Corrected d* = d − b̂</span><span class="tot">${f2(x.ds)}</span>
+  </div>
+  <p class="note">Lookups built from ${src}. Hidden truth (the method never sees it): a teacher-consistent grader gives ${f2(x.truth)}, so this token is ${verdict}.</p>`;
+}
+function metrics(){
+  const a=mets(T,x=>x.d),b=mets(T,x=>x.ds);
+  const M=[
+   ["Flags that are real mistakes",pct(b.prec),`Of tokens with signal below −1. Raw: ${pct(a.prec)}`],
+   ["Real-mistake signal kept",pct(b.kept),"Average corrected signal on real mistakes ÷ true signal. 100% is ideal."],
+   ["Tokens >1 nat off",(b.dev(1)*100).toFixed(1)+"%",`Figure 3 at τ = 1. Raw: ${(a.dev(1)*100).toFixed(1)}%`],
+   ["Fine tokens flagged",(b.fa*100).toFixed(1)+"%",`False alarms. Raw: ${(a.fa*100).toFixed(1)}%`]];
+  if(st.rec)M.push(["Recurring-mistake signal kept",pct(b.cl),"How much of the “clearly” correction survives."]);
+  $("mets").innerHTML=M.map(([n,v,s])=>`<div class="met"><div class="v">${v}</div><div class="n">${n}</div><div class="s">${s}</div></div>`).join("");
+}
+const taus=[];for(let t=.5;t<=3.001;t+=.25)taus.push(+t.toFixed(2));
+let cd=null;
+function chart(){
+  const a=mets(T,x=>x.d),b=mets(T,x=>x.ds);cd={a:taus.map(t=>a.dev(t)*100),b:taus.map(t=>b.dev(t)*100)};paint();
+}
+function paint(){
+  const svg=$("chart"),W=svg.clientWidth||600,H=280,m={l:44,r:12,t:10,b:44};
+  if(!cd)return;
+  const mx=Math.max(...cd.a,...cd.b),stp=[1,2,5,10,15,20,25].find(s=>s*4>=mx)||25,ymax=4*stp;
+  const X=t=>m.l+(t-.5)/2.5*(W-m.l-m.r),Y=v=>m.t+(1-v/ymax)*(H-m.t-m.b);
+  let g="";for(let k=0;k<=4;k++){const v=ymax*k/4;g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}%</text>`}
+  [.5,1,1.5,2,2.5,3].forEach(t=>g+=`<text x="${X(t)}" y="${H-26}" text-anchor="middle">${t}</text>`);
+  g+=`<text x="${(W+m.l)/2}" y="${H-4}" text-anchor="middle">deviation threshold τ (nats)</text>`;
+  g+=`<line x1="${X(1)}" x2="${X(1)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+  const line=(d,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${d.map((v,k)=>X(taus[k])+","+Y(v)).join(" ")}"/>`+d.map((v,k)=>`<circle cx="${X(taus[k])}" cy="${Y(v)}" r="4" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`).join("");
+  g+=line(cd.a,"var(--raw)")+line(cd.b,"var(--fix)")+`<line id="xh" y1="${m.t}" y2="${H-m.b}" stroke="var(--muted)" opacity="0"/><rect id="hit" x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g;
+  const hit=svg.querySelector("#hit"),xh=svg.querySelector("#xh"),tip=$("tip");
+  const mv=e=>{const bx=svg.getBoundingClientRect(),px=(e.clientX-bx.left)*W/bx.width;let k=Math.round((px-m.l)/(W-m.l-m.r)*2.5/.25);k=Math.max(0,Math.min(taus.length-1,k));
+    xh.setAttribute("x1",X(taus[k]));xh.setAttribute("x2",X(taus[k]));xh.setAttribute("opacity",1);
+    tip.hidden=false;tip.innerHTML=`τ = ${taus[k]}<br><span style="color:var(--raw)">●</span> Raw: ${cd.a[k].toFixed(1)}%<br><span style="color:var(--fix)">●</span> Current: ${cd.b[k].toFixed(1)}%`;
+    const left=Math.min(svg.offsetLeft+X(taus[k])*bx.width/W+12,svg.offsetLeft+bx.width-150);tip.style.left=left+"px";tip.style.top=(svg.offsetTop+20)+"px"};
+  hit.addEventListener("pointermove",mv);hit.addEventListener("pointerdown",mv);
+  hit.addEventListener("pointerleave",()=>{tip.hidden=true;xh.setAttribute("opacity",0)});
+}
+const chartRO=new ResizeObserver(()=>paint());chartRO.observe($("chart"));
+function bars(){
+  const words=Object.keys(BIAS).concat(st.rec?["clearly"]:[]);
+  const rows=words.map(w=>{const xs=T.filter(x=>x.w===w);if(!xs.length)return null;
+    return{w,learn:mean(xs.map(x=>x.mt)),truth:mean(xs.map(x=>st.S*x.base))}}).filter(Boolean).sort((a,b)=>a.learn-b.learn);
+  const lo=-4,hi=2,P=v=>(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*100,z=P(0);
+  $("bars").innerHTML=rows.map(r=>{const a=P(r.learn);return`<div class="br${r.w==="clearly"?" hot":""}"><span class="w">${esc(r.w)}</span><span class="tr"><span class="mid" style="left:${z}%"></span><span class="bar" style="left:${Math.min(a,z)}%;width:${Math.abs(a-z)}%"></span><span class="tru" style="left:calc(${P(r.truth)}% - 1px)"></span></span><span class="num">${f2(r.learn)}</span></div>`}).join("")+
+  (st.rec?`<p class="note">“clearly” is a real mistake, but the table learns it like a style word.</p>`:"");
+}
+// ---------------- discussion timer ----------------
+let tm=0;
+$("go").onclick=()=>{Object.assign(st,{S:1,tok:true,ctx:true,xf:true,lam:5,rec:true,step:null,ro:-1,sel:null});sync();run();
+  clearInterval(tm);let n=45;$("clock").textContent="0:45";$("ansT").hidden=true;
+  tm=setInterval(()=>{n--;$("clock").textContent=n>0?`0:${String(n).padStart(2,"0")}`:"Time's up. What did you predict?";if(n<=0)clearInterval(tm)},1000)};
+$("hint").onclick=()=>{$("hintT").hidden=!$("hintT").hidden};
+$("show").onclick=()=>{$("ansT").hidden=!$("ansT").hidden;clearInterval(tm)};
+sync();run();
+}
+</script>
+
+</body>
+</html>
