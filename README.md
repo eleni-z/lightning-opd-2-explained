@@ -21,7 +21,7 @@ A learning resource for
 
 ## 1. Introduction
 
-### The idea in one paragraph
+### The main idea
 
 On-policy distillation (OPD) trains a small *student* model by letting a big *teacher* model grade
 every token the student writes. It works best when the teacher is the **same model that wrote the
