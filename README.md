@@ -4,7 +4,7 @@ A learning resource for
 *Lightning OPD 2.0: Mitigating Style Bias in Cross-Teacher On-Policy Distillation for Large Reasoning Models*
 (Wu, Han & Cai, NVIDIA, 2026, [arXiv:2607.28449](https://arxiv.org/abs/2607.28449)).
 
-> **Interactive experience:** **https://eleni-z.github.io/lightning-opd-2-explained/**
+**Interactive experience:** **https://eleni-z.github.io/lightning-opd-2-explained/**
 
 | Section | Content |
 |---|---|
