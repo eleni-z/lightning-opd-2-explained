@@ -68,8 +68,9 @@ When the two models differ (**cross-teacher OPD**), even a stronger teacher bare
 
 ![Figure 1](figures/paper/Figure1_main_results.png)
 
-*Each bar is an average score. Red is the new method, and dark gray is the old one. For the Klear-8B
-student on math, the old method goes from 73.6 to 73.6: no gain.*
+*Each bar is an average score. Light gray is the student before distillation, dark gray is the old method,
+and red is the new method. For the Klear-8B student on math (right chart), the student starts at 73.6 and the
+old method also ends at 73.6: no gain. The new method reaches 74.6.*
 
 **Why it fails.** For every token, OPD measures how much the teacher and the student's starting model disagree:
 
