@@ -232,8 +232,8 @@ Each part helps, but many differences are under 1 point.
   AI from the student's original teacher. Figures 3 & 4 highlight that the marks the new method removes are
   mostly on writing-style words like "But" and "Wait," not real mistakes.
 * The **gains are consistent**. The new method was tested in four situations (two students, each on math and code), and it beat
-  the old method in all four. The improvements are small (only about 1–3 points), but none of them went down. Therefore, it is
-  unlikely that the results are just due to luck.
+  the old method in all four. The improvements are small (only about 1–3 points), but none of them went down. This makes it less likely
+  that the results are just luck, though not impossible (see point 2 below).
 * The method is **cheap and easy to add**. It only adjusts scores that were already saved before training. It doesn't need
   any extra AI models or extra training time.
 
