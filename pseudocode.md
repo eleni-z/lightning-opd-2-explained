@@ -18,7 +18,7 @@ The runnable version is [`src/residualize.py`](src/residualize.py).
 | ξ<sub>it</sub> | −ℓ<sup>R</sup><sub>it</sub>, reference surprisal |
 | p<sub>it</sub>, r<sub>it</sub> | position bin, surprisal bin |
 | w<sub>it</sub> | response-balanced weight ∝ 1/L<sub>i</sub> |
-| λ | smoothing strength (not specified in the paper; ours) |
+| λ | smoothing strength (not specified in the paper; my choice) |
 | b̂<sub>it</sub> | estimated recurring (style) disagreement |
 | d*<sub>it</sub> | d<sub>it</sub> − b̂<sub>it</sub> |
 
