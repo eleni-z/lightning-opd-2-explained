@@ -4,7 +4,7 @@ A learning resource for
 *Lightning OPD 2.0: Mitigating Style Bias in Cross-Teacher On-Policy Distillation for Large Reasoning Models*
 (Wu, Han & Cai, NVIDIA, 2026, [arXiv:2607.28449](https://arxiv.org/abs/2607.28449)).
 
-**Interactive experience:** **https://eleni-z.github.io/lightning-opd-2-explained/**
+> **Interactive experience:** **https://eleni-z.github.io/lightning-opd-2-explained/**
 
 | Section | Content |
 |---|---|
@@ -13,7 +13,7 @@ A learning resource for
 | [3. How it works](#3-how-it-works) | Diagrams, equations, worked example, pseudocode, transformer connection |
 | [4. Results](#4-results) | What the paper found |
 | [5. Critique](#5-critique-and-open-questions) | What the evidence does and doesn't support |
-| [6. Sandbox and discussion question](#6-interactive-sandbox-and-discussion-question) | An activity paired with a question |
+| [6. Sandbox and discussion question](#6-interactive-sandbox-and-discussion-question) | An activity, and a question to think through |
 | [7. Run the code](#7-run-the-code) | Reference implementation and toy experiment |
 | [8. References](#8-references) | Sources |
 
@@ -57,307 +57,170 @@ cheaper ([Lu & Thinking Machines Lab, 2025](#8-references)).
 
 ### The problem: teacher consistency
 
-Besides the student, two models matter in on-policy distillation:
-* the **data generator** (π<sub>G</sub>): the model that wrote the examples the student first learned from, and
-* the **teacher** (π<sub>T</sub>): the model that grades the student's answers during distillation.
+Two models shape the student in OPD: the **data generator** (π<sub>G</sub>), which wrote the examples the student
+first learned from, and the **teacher** (π<sub>T</sub>), which grades the student's answers. The first Lightning OPD
+paper ([Wu et al., 2026](#8-references)) found that OPD works well only when these are **the same model**, a
+requirement it calls **teacher consistency**. In practice that's often impossible: public datasets mix
+answers from many AIs, regenerating data for every teacher is expensive, and the best writer isn't always
+the best grader.
 
-The first Lightning OPD paper ([Wu et al., 2026](#8-references)) found that OPD works well only when
-**these two are the same model**. The paper calls this **teacher consistency**. In practice, it's often hard to achieve:
-
-* **The data's origin is often unknown.** Many public training datasets mix answers written by several different AIs.
-* **Redoing the data is expensive.** Generating new examples with each possible teacher, then retraining the student, costs a lot.
-* **The best writer isn't always the best grader.** The model that writes the best examples may not be the best one to grade.
-
-When the two models are different, the paper calls it **cross-teacher OPD**. In this setting, even a
-much stronger teacher barely helps:
+When the two models differ (**cross-teacher OPD**), even a stronger teacher barely helps:
 
 ![Figure 1](figures/paper/Figure1_main_results.png)
 
-*How to read Figure 1:* each bar is the average score (% of problems solved) after training. Light gray is the
-student before distillation, dark gray is the old method (Lightning OPD), blue and pink are two other recent
-fixes (IW-OPD, TA-OPD), and red is the new method.
-For the Klear-8B student on math, the old method goes from **73.6 to 73.6**: no improvement at all.
+*Each bar is an average score. Red is the new method, and dark gray is the old one. For the Klear-8B
+student on math, the old method goes from 73.6 to 73.6: no gain.*
 
-**Why it fails.** For every token (word) the student writes, OPD measures how much the teacher and the
-student's starting model disagree:
+**Why it fails.** For every token, OPD measures how much the teacher and the student's starting model disagree:
 
 $$d_{it} = \ell^T_{it} - \ell^R_{it}$$
 
-* ℓ<sup>T</sup> is how likely the **teacher** thinks that token is (its log-probability).
-* ℓ<sup>R</sup> is how likely the **student's starting model** (the SFT reference) thinks it is.
-* If d is very negative, the teacher dislikes the token much more than the student does, so training pushes the student away from it.
+ℓ<sup>T</sup> and ℓ<sup>R</sup> are how likely the teacher and the starting model think the token is. A very negative d
+pushes the student away from that token. But d mixes two kinds of disagreement:
 
-The problem is that this disagreement mixes two very different things:
-
-| Type of disagreement | Example | Useful? | Repeats in every answer? |
+| Type | Example | Useful? | Repeats in every answer? |
 |---|---|---|---|
-| **Reasoning** | "This step is wrong." | ✅ Yes, it fixes real mistakes | No, it depends on the problem |
-| **Style** | "I'd have said *However*, not *But*." | ❌ No, it just changes the student's voice | Yes, the same words show up everywhere |
+| **Reasoning** | "This step is wrong." | Yes | No |
+| **Style** | "I'd say *However*, not *But*." | No | Yes |
 
-Because style disagreement shows up in every answer, its penalties pile up and drown out the useful
-reasoning corrections. Standard OPD can't tell the two apart.
+The style penalties pile up across every answer and drown out the useful corrections.
 
 ### What this paper adds
 
 | Approach | What it does | What's missing |
 |---|---|---|
-| Knowledge distillation | The student copies the teacher's answers | The student never practices fixing its *own* mistakes |
-| On-policy distillation (Lu & Thinking Machines Lab, 2025) | The teacher grades the student's *own* answers, word by word | The teacher has to run during the whole training process, which is expensive |
-| **Lightning OPD** (Wu et al., 2026) | Saves all the teacher's grades once, then trains from the saved copy | Only works well with **teacher consistency** |
-| IW-OPD / TA-OPD (2026; compared in the paper) | Give some words more weight, or skip feedback that seems unlearnable | Don't target the style problem; little gain cross-teacher |
-| **Lightning OPD 2.0** (this paper) | Estimates the part of the disagreement that repeats across answers (style) and subtracts it | Removes the need for teacher consistency |
-
-**In short, the paper makes three contributions:**
-1. It **names the cross-teacher problem** and shows that the standard method breaks down in it.
-2. It shows that part of the teacher's disagreement **repeats predictably** across answers, and that this part is mostly about style.
-3. It **removes that part** before training, which consistently improves results over Lightning OPD.
+| On-policy distillation (Lu & Thinking Machines Lab, 2025) | Teacher grades the student's own answers, word by word | Teacher must run during all of training |
+| **Lightning OPD** (Wu et al., 2026) | Saves the teacher's grades once and trains from the saved copy | Needs teacher consistency |
+| IW-OPD / TA-OPD (2026; compared in the paper) | Reweight words, or skip feedback that seems unlearnable | Don't target style |
+| **Lightning OPD 2.0** (this paper) | Estimates the repeating (style) part of the disagreement and subtracts it | Removes the need for teacher consistency |
 
 ---
 
 ## 3. How it works
 
-**The big picture:** Lightning OPD 2.0 adds one step before training. For every token, it estimates how
-much of the teacher's disagreement is just predictable style, and subtracts it. Everything else stays the same.
+Lightning OPD 2.0 adds **one step before training**: for each token, estimate how much of the teacher's
+disagreement is predictable style, and subtract it.
 
 ![Figure 2](figures/paper/Figure2_method_overview.png)
 
-*How to read Figure 2:* **left**, the student writes answers and both models score every token.
-**Middle**, the method estimates the style part using averages from *other* answers. **Right**, it
-subtracts that estimate and trains the student as usual.
+**Step 1: Assume the disagreement has two parts (Eq. 5).**
 
-```mermaid
-flowchart LR
-    A[Prompts] --> B[SFT reference π_R<br/>writes one rollout per prompt]
-    B --> C[Score every token<br/>ℓ^R by π_R, ℓ^T by teacher π_T]
-    C --> D["Raw disagreement<br/>d = ℓ^T − ℓ^R"]
-    D --> E[Split rollouts into K folds]
-    E --> F["For fold k: build lookup tables<br/>from the other K−1 folds"]
-    F --> G["b̂ = ½ m_tok + ½ m_ctx"]
-    G --> H["d* = d − b̂"]
-    H --> I[Usual Lightning OPD update<br/>with d* in place of d]
-```
+$$d_{it} = \underbrace{b(z_{it})}_{\text{repeats across answers: style guess}} + \underbrace{v_{it}}_{\text{specific to this answer: kept}}$$
 
-### Step 1: Split the disagreement into two parts (Eq. 5)
+This is a working assumption, not a guarantee (see critique point 4).
 
-$$d_{it} = \underbrace{b(z_{it})}_{\text{repeats across answers (style guess)}} + \underbrace{v_{it}}_{\text{specific to this answer (kept)}}$$
+**Step 2: Measure what repeats, in two ways (Eq. 6).**
+* **By word** (token table): the average disagreement for each word, such as every "Alternatively," across all answers.
+* **By context** (context table): the average for tokens with a similar **position in the answer**,
+  $p_{it} = \lfloor B_{pos}(t-1)/L_i \rfloor$, and a similar **surprise to the starting model**,
+  $r_{it} = \min\{B_{ref}-1, \lfloor B_{ref}\,\xi_{it}/\xi_{max}\rfloor\}$ with $\xi_{it} = -\ell^R_{it}$.
 
-* **b** is the part of the disagreement that can be predicted from simple features of the token. This is the style guess, and it gets removed.
-* **v** is everything else, the part that depends on this specific answer. It's kept, because that's where real reasoning corrections live.
+Whole sentences never repeat, so simple groupings like these are needed to get averages at all.
 
-The authors are clear that this is a **working assumption**, not a guarantee: not everything predictable is
-style (see critique point 4).
-
-### Step 2: Decide what counts as "repeating" (Eq. 6)
-
-To find what repeats, the method groups tokens in **two separate ways** and averages the disagreement within each group:
-
-1. **By the word itself** (token table, $z^{tok}_{it} = y_{it}$). For example, it looks at every "Alternatively," across all
-   answers. If the teacher always dislikes it, that's probably style.
-2. **By its context** (context table, $z^{ctx}_{it} = (p_{it}, r_{it})$). This is made of two coarse features:
-   * **Position in the answer:** $p_{it} = \lfloor B_{pos}\,(t-1)/L_i \rfloor$. The answer is divided into
-     B<sub>pos</sub> equal chunks (beginning → end), and p is the chunk the token falls in. Here t is the token's position and L<sub>i</sub> is the answer's length.
-   * **How surprising the token was to the student's starting model:** $r_{it} = \min\{B_{ref}-1, \lfloor B_{ref}\,\xi_{it}/\xi_{max}\rfloor\}$,
-     where $\xi_{it} = -\ell^R_{it}$ is the surprise. The range of surprise is divided into B<sub>ref</sub> buckets, and r is the bucket.
-
-**Why not group by the whole sentence?** An exact sentence almost never repeats, so there would be nothing
-to average. It would also capture real reasoning, which is exactly what should be kept. Using two simple
-tables instead of one combined table keeps each group large enough to give reliable averages.
-
-### Step 3: Build the lookup tables without "cheating" (Eq. 7)
-
-The answers are split into **K groups called folds** (K = 5 in the paper). Answers to the same question
-always stay in the same fold. To estimate style for a token in fold k, the method uses **only the other
-K − 1 folds**:
+**Step 3: Don't let an answer grade itself (cross-fitting, Eq. 7).** The answers are split into K = 5 groups
+(folds). A token's style estimate uses **only the other folds**:
 
 $$\hat b_{it} = \tfrac12\, m^{(-k)}_{tok}(z^{tok}_{it}) + \tfrac12\, m^{(-k)}_{ctx}(z^{ctx}_{it})$$
 
-* **m<sub>tok</sub>** is the average disagreement for this word, from the token table.
-* **m<sub>ctx</sub>** is the average disagreement for this position and surprise bucket, from the context table.
-* The **(−k)** means both averages are computed *without* fold k.
-* **b̂** ("b-hat") is the final style estimate: half of each table's value.
+Without this, a rare word with a real mistake would partly "predict itself" and get subtracted.
+Every answer counts equally, rare words are pulled toward the overall average, and unseen words get the overall average.
 
-Three details keep the averages fair:
-* **Every answer counts equally**, so long answers don't dominate.
-* **Rare words are pulled toward the overall average**, so a word seen only once doesn't get a big, unreliable correction.
-* **Words never seen before get the overall average.**
+**Step 4: Subtract and train as usual (Eq. 9–10).**
 
-**Why leave out the token's own fold?** This is called **cross-fitting**. It's like not letting a student
-grade their own exam. If an answer helped build its own averages, a rare word with a real mistake would
-partly "predict itself", and the method would subtract the very correction it should keep.
+$$d^*_{it} = d_{it} - \hat b_{it}, \qquad A^{res}_{it}(\theta) = \ell^T_{it} - \hat b_{it} - \log\pi_\theta(y_{it}\mid h_{it})$$
 
-### Step 4: Subtract the style estimate and train (Eq. 9–11)
+The **advantage** A tells the student how much to raise or lower each token's probability. The only change from
+Lightning OPD is that the teacher's score ℓ<sup>T</sup> becomes ℓ<sup>T</sup> − b̂, computed once before training.
 
-$$d^*_{it} = d_{it} - \hat b_{it}$$
+**Worked example (illustrative numbers):**
 
-**d\*** is the corrected disagreement: the raw disagreement minus the style estimate. Training then uses
-the **advantage**, the number that tells the student how much to increase or decrease the probability of each token:
-
-$$A^{res}_{it}(\theta) = \ell^T_{it} - \hat b_{it} - \log\pi_\theta(y_{it}\mid h_{it})$$
-
-* ℓ<sup>T</sup> − b̂ is the teacher's score with the style part removed.
-* log π<sub>θ</sub>(y<sub>it</sub> | h<sub>it</sub>) is the current student's own score for the token.
-* A positive advantage means "do more of this"; a negative one means "do less of this."
-
-The training goal is to raise the total advantage across each answer:
-
-$$J_{res}(\theta) = \mathbb E\Big[\textstyle\sum_t A^{res}_{it}(\theta)\Big]$$
-
-**The only real change from Lightning OPD:** the teacher's score ℓ<sup>T</sup> is replaced with a corrected
-score $\tilde\ell^T = \ell^T - \hat b$. This is calculated **once, before training**, and then stays fixed.
-The rest of training is identical. (At the very start, when the student equals its starting model, the advantage is exactly d\*.)
-
-### Worked example (illustrative numbers)
-
-| Token | d (raw) | m<sub>tok</sub> | m<sub>ctx</sub> | b̂ | d* = d − b̂ | Outcome |
+| Token | d | m<sub>tok</sub> | m<sub>ctx</sub> | b̂ | d* | Outcome |
 |---|---|---|---|---|---|---|
-| "Alternatively," (style) | −2.6 | −2.3 (penalized everywhere) | −1.1 | −1.7 | **−0.9** | Mark mostly removed |
-| "431." (a wrong number) | −3.2 | −0.3 (never seen elsewhere → global mean) | −0.4 | −0.35 | **−2.85** | Correction kept |
+| "Alternatively," (style) | −2.6 | −2.3 | −1.1 | −1.7 | **−0.9** | Penalized everywhere, so mostly removed |
+| "431." (wrong number) | −3.2 | −0.3 | −0.4 | −0.35 | **−2.85** | Appears once, so the correction is kept |
 
-* **"Alternatively,"**: the teacher dislikes this word in almost every answer, so its word average is very
-  negative (−2.3). The style estimate is large, and most of the penalty is removed.
-* **"431."**: this wrong number appears only in this answer, so there is no repeated pattern to subtract.
-  The style estimate is small, and the real correction stays strong.
-
-Click any token in the [sandbox](#6-interactive-sandbox-and-discussion-question) to see this calculation with live numbers.
+Click any token in the [sandbox](#6-interactive-sandbox-and-discussion-question) to see this calculation live.
 
 ### Pseudocode
 
-Formal version with notation: [`pseudocode.md`](pseudocode.md). Runnable version:
-[`src/residualize.py`](src/residualize.py) (≈80 lines, NumPy only).
+Full version with notation: [`pseudocode.md`](pseudocode.md). Runnable code: [`src/residualize.py`](src/residualize.py).
 
 ```text
-Algorithm: Lightning OPD 2.0 (cross-fitted style residualization)
-Input: SFT reference π_R, teacher π_T, prompts {q_i}, folds K
-1  for each prompt q_i: sample one rollout x_i ~ π_R(·|q_i); cache ℓ^R_it, ℓ^T_it for every token
-2  d_it ← ℓ^T_it − ℓ^R_it ;  p_it, r_it ← position bin, surprisal bin
-3  assign prompts to K folds
-4  for k = 1..K:
-5      fit smoothed, response-balanced mean tables m_tok, m_ctx on folds ≠ k
+1  for each prompt q_i: sample one answer from π_R; cache ℓ^R_it and ℓ^T_it for every token
+2  d_it ← ℓ^T_it − ℓ^R_it ;  p_it, r_it ← position bin, surprise bin
+3  split prompts into K folds
+4  for k = 1..K:                                         # new step
+5      build m_tok and m_ctx from folds ≠ k
 6      for tokens in fold k:  b̂_it ← ½ m_tok(y_it) + ½ m_ctx(p_it, r_it)
-7  ℓ̃^T_it ← ℓ^T_it − b̂_it            # fixed for all of training
-8  π_θ ← π_R
-9  repeat for each training step:
-10     A_it ← ℓ̃^T_it − log π_θ(y_it | h_it)     (no gradient through A)
-11     update θ with the Lightning OPD PPO-style surrogate on A
+7  ℓ̃^T_it ← ℓ^T_it − b̂_it                                # fixed for all of training
+8  π_θ ← π_R;  repeat: A_it ← ℓ̃^T_it − log π_θ(y_it | h_it); update π_θ as in Lightning OPD
 ```
 
-**How to read it:**
-* **Lines 1–2:** the student writes one answer per question, both models score every token, and the disagreement d is computed.
-* **Lines 3–7:** the new part. Split into folds, build the two tables from the other folds, and subtract the style estimate.
-* **Lines 8–11:** normal Lightning OPD training, unchanged, using the corrected scores.
-
-**Details the paper does not report**, chosen by me in the code: the number of position bins B<sub>pos</sub> (8),
-surprisal bins B<sub>ref</sub> (8), the surprisal cap ξ<sub>max</sub> (10 nats), and the smoothing formula and strength
-(λ = 5 "phantom tokens" at the global mean).
+Settings the paper doesn't report, chosen by me in the code: 8 position bins, 8 surprise bins, a surprise
+cap of 10 nats, and smoothing λ = 5.
 
 ### Connection to the transformer
 
 ```mermaid
 flowchart LR
-    P["prefix h_it<br/>(prompt + tokens so far)"] --> TR["Reference transformer π_R<br/>(causal self-attention stack)"]
+    P["prefix h_it<br/>(prompt + tokens so far)"] --> TR["Reference transformer π_R"]
     P --> TT["Teacher transformer π_T"]
-    TR --> HR["LM head → log-softmax<br/>pick realized token y_it"] --> LR["ℓ^R_it"]
-    TT --> HT["LM head → log-softmax<br/>pick realized token y_it"] --> LT["ℓ^T_it"]
+    TR --> LR["log-softmax at LM head<br/>→ ℓ^R_it"]
+    TT --> LT["log-softmax at LM head<br/>→ ℓ^T_it"]
     LR --> D["d = ℓ^T − ℓ^R"]
     LT --> D
 ```
 
-* **Every number comes from a transformer.** Both the teacher and the student are transformers. At each
-  position, a transformer reads all the earlier tokens and outputs a probability for every possible next
-  token (the softmax at its final layer, the "LM head"). The method takes the log-probability of the token
-  that was actually written. Those values are ℓ<sup>T</sup> and ℓ<sup>R</sup>.
-* **One pass scores a whole answer.** Transformer attention is causal: each position only looks at earlier
-  tokens. So a single forward pass scores every token in an answer at once. That's why saving all the scores
-  ahead of time (Lightning OPD) is cheap.
-* **Both models must split text the same way.** d compares the two models token by token, so they need the
-  same tokenizer (vocabulary). All the models in the paper are from the Qwen family.
-* **Style bias comes from how transformers learn.** A transformer trained to predict the next token picks
-  up the habits of the text it learned from, such as "Wait," or "Let me think." A different teacher has
-  different habits, and that difference is the style bias. The surprise value −ℓ<sup>R</sup> is the same per-token
-  quantity used to compute perplexity.
-* **Training changes only the advantage.** Each token's log-probability in the student is pushed up or down
-  by its advantage. Lightning OPD 2.0 only changes the advantage, not the transformer architecture or the
-  training loss, so it can be added to any OPD setup.
-
-**Why this matters for your own work:** whenever you train on one model's judgments of another
-model's text (distillation, LLM-as-judge rewards, reward models), part of the signal is the judge's
-*taste*. Checking whether a signal is predictable from surface features is a cheap way to find that bias.
+* **Every number is a transformer output:** the log-probability that each model's final layer gives the token that was actually written.
+* **Causal attention** means one forward pass scores a whole answer, which is why saving all the scores up front is cheap.
+* **Both models need the same tokenizer**, since they're compared token by token. All the paper's models are Qwen-family.
+* **Style bias comes from next-token training:** each model absorbs the habits of the text it learned from.
+* **Only the advantage changes**, not the architecture or the loss, so the method plugs into any OPD setup.
 
 ---
 
 ## 4. Results
 
-### What was tested
+**Setup.** The teacher is Qwen3-30B-A3B-Thinking. There are two students, each trained on data from a different model:
+**Qwen3-4B-SFT** (data by Qwen3-8B) and the stronger **Klear-Reasoner-8B-SFT** (data by DeepSeek-R1). They were
+tested on math (AIME 2024/2025, HMMT 2025) and code (LiveCodeBench v5/v6). The score is Pass@1, the % of problems solved on the first try.
 
-* **Teacher:** Qwen3-30B-A3B-Thinking-2507, a large reasoning model.
-* **Two students**, each originally trained on data from a *different* model than the teacher:
+**Main result.** Average scores (%):
 
-| Student | Its training data was written by | Why it's included |
-|---|---|---|
-| **Qwen3-4B-SFT** (smaller) | Qwen3-8B | The data's origin is known, so the "correct" teacher is known |
-| **Klear-Reasoner-8B-SFT** (stronger) | DeepSeek-R1-0528 | Tests whether the method works on a different, stronger student |
-
-* **Training data:** DAPO-Math-17k (17,000 math problems) and KlearReasoner-CodeSub-15K (15,000 coding problems).
-  One saved answer per problem, 5 folds, 150 training steps (PPO clip 0.2).
-* **Tests:** math competitions (AIME 2024, AIME 2025, HMMT Feb 2025) and coding (LiveCodeBench v5 and v6).
-* **Score:** Pass@1, the % of problems solved on the first try, averaged over 64 tries per math problem and 8 per coding problem.
-
-### Main result: higher scores
-
-![Table 1](figures/paper/Table1_benchmark_results.png)
-
-Average scores (%) by method:
-
-| Average Pass@1 | SFT (before) | Lightning OPD (old) | IW-OPD | TA-OPD | **2.0 (new)** |
+| | Before | Old method | IW-OPD | TA-OPD | **New method** |
 |---|---|---|---|---|---|
 | Qwen3-4B, math | 48.3 | 48.6 | 48.2 | 45.6 | **51.7** |
 | Qwen3-4B, code | 32.6 | 34.3 | 35.5 | 33.1 | **35.7** |
 | Klear-8B, math | 73.6 | 73.6 | 73.9 | 73.9 | **74.6** |
 | Klear-8B, code | 54.9 | 57.1 | 57.4 | 57.6 | **58.5** |
 
-* **The new method has the best average in all four rows.** Compared with the old method, it adds
-  +3.1 (math) and +1.4 (code) for the smaller student, and +1.0 (math) and +1.4 (code) for the stronger student.
-* **It doesn't win every single test.** TA-OPD is slightly better on Klear's AIME 2024 (82.7 vs 82.4), and
-  IW-OPD on one coding test for the smaller student (37.2 vs 36.9).
-* **The other fixes didn't help much.** TA-OPD even lowered the smaller student's math score (48.3 → 45.6).
-* **Best scores:** **82.4% on AIME 2024** and **63.0% on LiveCodeBench v5**, both from the stronger student.
+The new method is best on average in every row, by about +1 to +3 points over the old one. It doesn't win every
+individual test, but it reaches **82.4% on AIME 2024** and **63.0% on LiveCodeBench v5**. Full per-test numbers:
+[Table 1](figures/paper/Table1_benchmark_results.png).
 
-### Evidence that it removes style, not real feedback
-
-For the smaller student, the "correct" signal is known: the grading the original data writer (Qwen3-8B)
-would have given. The authors check how many tokens' training signal is far off from that correct signal:
+**Evidence that it removes style.** For the 4B student, the "correct" signal is known, since Qwen3-8B wrote its data:
 
 ![Figure 3](figures/paper/Figure3_deviation_threshold.png)
 
-*How to read Figure 3:* the x-axis (τ) is how far off a token has to be to count as "badly off." The
-y-axis is the % of tokens that are at least that far off. **Lower is better.** Gray is before the
-correction, and teal is after.
-
-* At τ = 1, badly-off tokens drop from **8.14% to 3.85%** for the smaller student, about half.
-* They drop from **7.19% to 2.02%** for the stronger student, about 72% fewer. This student has no exact "correct" teacher, so a stand-in model is used.
-* The "after" line is lower at every threshold.
+*Each curve shows the % of tokens that are more than τ away from the correct signal. Lower is better.* At τ = 1,
+badly-off tokens fall from **8.14% to 3.85%** for the 4B student and from **7.19% to 2.02%** for Klear (using a stand-in reference).
 
 ![Figure 4](figures/paper/Figure4_token_examples.png)
 
-*How to read Figure 4:* each row is one student answer, before correction (left) and after (right).
-**Red** words are far off from the correct signal (darker = further), and **green** words are close.
-Before correction, the red words are style words like *But, Since, However, Alternatively, think, again*.
-After correction, most of them turn green.
+*Red = far from the correct signal, green = close.* Before correction (left), the red words are style words like
+*But, Since, However*. After correction (right), most turn green.
 
-### Which parts of the method matter (Table 2)
+**Which parts matter (Table 2, AIME 2024 / HMMT 2025):**
 
-The authors removed one part at a time and retested on two math benchmarks (AIME 2024 / HMMT 2025):
+| Version | Qwen3-4B | Klear-8B |
+|---|---|---|
+| Old method (no correction) | 59.6 / 34.6 | 80.6 / 62.9 |
+| Context table only | 61.5 / 36.6 | 82.3 / 62.6 |
+| Word table only | 61.3 / 35.4 | 82.1 / 61.8 |
+| No cross-fitting | 62.7 / **36.7** | 81.8 / 63.1 |
+| **Full method** | **63.5 / 36.7** | **82.4 / 63.8** |
 
-| Version | What's removed | Qwen3-4B | Klear-8B |
-|---|---|---|---|
-| Lightning OPD (old) | the whole correction | 59.6 / 34.6 | 80.6 / 62.9 |
-| Context table only | the word table | 61.5 / 36.6 | 82.3 / 62.6 |
-| Word table only | the context table | 61.3 / 35.4 | 82.1 / 61.8 |
-| No cross-fitting | cross-fitting | 62.7 / **36.7** | 81.8 / 63.1 |
-| **Full method** | nothing | **63.5 / 36.7** | **82.4 / 63.8** |
-
-* The full method scores the highest, or tied for highest, in every column, so **each part helps**.
-* Many differences are small (about half are under 1 point), so this evidence is moderate, not strong.
+Each part helps, but many differences are under 1 point.
 
 ---
 
